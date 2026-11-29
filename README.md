@@ -636,8 +636,9 @@ konvu pentest-environment create --file staging.json --dry-run
 konvu pentest-environment edit staging --file staging.json
 konvu pentest-environment delete staging --yes
 
-# Set a password from your secret manager, without writing it to disk
-jq --arg pw "$(op read op://qa/attacker/password)" '.secrets.accounts.attacker.password = $pw' staging.json \
+# Set a password from your secret manager, never on disk or in a command line
+op read -n op://qa/attacker/password \
+  | jq --rawfile pw /dev/stdin '.secrets.accounts.attacker.password = $pw' staging.json \
   | konvu pentest-environment edit staging --file -
 ```
 
