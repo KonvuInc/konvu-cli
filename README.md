@@ -219,7 +219,7 @@ The `finding` command groups scanner findings and submitted reports by source:
 - `konvu finding sast <op>` — application-code (SAST) findings from Semgrep, Arnica, etc.
 - `konvu finding container <op>` — container image findings from AWS Inspector and other scanners
 - `konvu finding secrets <op>` — leaked-credential findings from repository secret scanning
-- `konvu finding vulnerability-report <op>` — externally reported vulnerabilities: submit, inspect, steer, rate, dismiss, and reopen
+- `konvu finding vulnerability-report <op>` — externally reported vulnerabilities: submit, inspect, reproduce, steer, rate, dismiss, and reopen
 
 Common ops are `list`, `get`, and `counts`. `sca` and `sast` also support
 `assess`, `rate`, `dismiss`, and `reopen`; `secrets` supports `rate`; `sca`
@@ -567,6 +567,14 @@ validate without sending the report.
 
 ### Manage a vulnerability report
 
+Reproduce a report in a sandbox, or live on one of your pentest environments.
+Live runs check the deployed, reported version, and are enabled per organization.
+
+```bash
+konvu finding vulnerability-report reproduce <id>
+konvu finding vulnerability-report reproduce <id> --environment staging
+```
+
 Steer an assessment when the result or its evidence needs another pass. `steer`
 is an alias for `reassess`; both record the supplied feedback and re-run triage.
 
@@ -613,6 +621,26 @@ konvu finding vulnerability-report cve <id> --clear
 Use `--dry-run` with `steer`, `dismiss`, `reopen`, or `cve` to validate and preview the
 operation without sending it. List dismissed reports with
 `konvu finding vulnerability-report list --disposition dismissed`.
+
+### Pentest environments
+
+Pentest environments are deployed pre-production targets Konvu may reproduce
+on live, as in **Settings > Pentest environments**. `<environment>` is an id or
+the exact name. Secrets go only in `--file` or stdin, never in a flag, and are
+never shown again. Every write takes `--dry-run`, which masks secret values.
+
+```bash
+konvu pentest-environment list
+konvu pentest-environment get staging > staging.json
+konvu pentest-environment create --file staging.json --dry-run
+konvu pentest-environment edit staging --file staging.json
+konvu pentest-environment delete staging --yes
+
+# Set a password from your secret manager, never on disk or in a command line
+op read -n op://qa/attacker/password \
+  | jq --rawfile pw /dev/stdin '.secrets.accounts.attacker.password = $pw' staging.json \
+  | konvu pentest-environment edit staging --file -
+```
 
 ### `konvu finding counts` — Assessment metrics
 

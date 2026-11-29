@@ -86,6 +86,19 @@ konvu knowledge note rm <id> [--yes]                                          # 
 
 Every page is read-only, and no command writes a page's text: change the data behind a page with the command `book ls` names for it, and Konvu rewrites the page. `get` prints `revision`, the data and `provenance` (read-only, never sent; the threat model adds read-only `overrides`, and its sections `assets`, `boundaries` and `exposures` show exactly the list applied, items left out staying hidden after later runs; `inventory endpoints` and `inventory data-objects` add read-only `hidden`, and their list shows exactly what is applied: an item left as printed stays Konvu's, one added or changed is the person's and kept by every later mapping run, one left out stays hidden; `konvu history` does not list them); in `apply`, a value left out keeps its value and `null` clears it, and the apply is refused with `DATA_CHANGED` (exit 1, nothing written) once the data changed since that `get`: get it again and redo the edit. Exit 2 lists every problem in the file, exit 3 an unknown repository or edit, or a server without these routes yet, exit 4 a read-only key or the demo view. Notes are for knowledge that fits none of that data, always with a label of the user's choosing (1 to 40 lowercase letters, digits and dashes) and a `--repo` for each repository they concern; after each add, edit or removal Konvu places the note in the book, blending it into one of its pages or writing a `context/<page>.md` page for it (`note list` shows where, or "not placed yet"). To change what a `context/` page says, edit the notes behind it. Every note change is in `konvu history --object note` and can be reverted with the note's revision (a removal moved it one past the last one listed; a refusal names the current one). Findings, scans, ratings, triage history, the repository list, the rest of the inventory graph (controls and their code), collected files, sources and scores are not book data and are not edited here (rating or dismissing a finding keeps its own `konvu finding` commands). Change data only when the user asks, after showing them the dry run.
 
+## Pentest environments
+
+```bash
+konvu pentest-environment list [-o json]                  # Pre-production targets for live reproduction
+konvu pentest-environment get <environment>               # One environment as JSON (id or exact name), ready to edit
+konvu pentest-environment create --file <json>|- [--dry-run]              # New environment: name, config, secrets
+konvu pentest-environment edit <environment> --file <json>|- [--dry-run]  # Replace it: the file is 'get', edited
+konvu pentest-environment delete <environment> [--yes] [--dry-run]        # Delete it and its secrets; --yes without a terminal
+konvu finding vulnerability-report reproduce <id> --environment <environment>  # Run live on it (reported version only)
+```
+
+Secrets go only via `--file`/stdin, never in a flag; `get` shows which are set (`secrets_set`), never their values. In `edit`, a secret left out or null keeps its value, `""` clears it. `--dry-run` masks secret values. Live runs are enabled per organization: a refusal (`live_target_unsupported`, `live_company_unlinked`, `environment_busy`) exits 1 with the next step. Change environments only when the user asks, after showing them the dry run.
+
 ## Tips
 
 - `--repo` (`-r`) on `finding list|counts`, `finding sast`, `finding pr-check`, `dismiss`, `coverage` and the Security Book commands takes owner/name, a repository URL, its Konvu id, or a name only one repository has. One naming no repository exits 3 with close matches, and one naming several exits 2 with each candidate: pick one and pass it as owner/name or id.
