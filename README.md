@@ -404,8 +404,8 @@ without the EDIT WITH column.
 | Threat model (`threat-model.md`) | `konvu threat-model get` / `apply` |
 | A repository's threat profile | `konvu threat-profile get` / `apply --repo <owner/name>` |
 | An app's threat profile: corrections on top of its repositories' profiles, kept on the app only | `konvu threat-profile get` / `apply --app <name or id>` |
-| A repository's endpoints (Inventory › Endpoints) | `konvu inventory endpoints get` / `apply --repo <owner/name>` |
-| A repository's data objects and their fields (Inventory › Data objects) | `konvu inventory data-objects get` / `apply --repo <owner/name>` |
+| A repository's endpoints (Repositories › the repository › Endpoints) | `konvu inventory endpoints get` / `apply --repo <owner/name>` |
+| A repository's data objects and their fields (Repositories › the repository › Data objects) | `konvu inventory data-objects get` / `apply --repo <owner/name>` |
 | Products, modules and apps (`products/...`) | `konvu inventory catalog get` / `apply` |
 | Connections between components, apps and products | `konvu inventory graph get` / `apply` |
 | Principles (`security-principles.md`) | `konvu principles` |
@@ -463,8 +463,8 @@ read-only. `apply` makes the repository show exactly the list in the file: an
 item left as printed stays Konvu's, one you add or change is yours, and one you
 leave out is hidden. Every later mapping run keeps yours and never brings a
 hidden one back; list it again by name to show it. Names match ignoring case and
-punctuation. The Security Book's Inventory, the dashboard and Konvu's PR check
-read the result. `konvu history` does not list these edits: `get` shows them.
+punctuation. The repository's Endpoints and Data objects tabs (from the Security
+Book's Repositories page) and Konvu's PR check read the result. `konvu history` does not list these edits: `get` shows them.
 
 `get` prints the data as one JSON document: its `revision`, the data (each value
 a text, a list of texts, or `null`), and `provenance` (who set each value:
