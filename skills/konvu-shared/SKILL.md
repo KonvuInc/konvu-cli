@@ -97,7 +97,7 @@ konvu pentest-environment delete <environment> [--yes] [--dry-run]        # Dele
 konvu finding vulnerability-report reproduce <id> --environment <environment>  # Run live on it (reported version only)
 ```
 
-Secrets go only via `--file`/stdin, never in a flag; `get` shows which are set (`secrets_set`), never their values. In `edit`, a secret left out or null keeps its value, `""` clears it. `--dry-run` masks secret values. Live runs are enabled per organization: a refusal (`live_target_unsupported`, `live_company_unlinked`, `environment_busy`) exits 1 with the next step. Change environments only when the user asks, after showing them the dry run.
+Secrets go only via `--file`/stdin, never in a flag; `get` shows which are set (`secrets_set`), never their values. In `edit`, a secret left out or null keeps its value, `""` clears it. `--dry-run` masks secret values. A refused live run (`live_company_unlinked`, `environment_busy`) exits 1 with the next step. Change environments only when the user asks, after showing them the dry run.
 
 ## Tips
 

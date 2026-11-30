@@ -568,7 +568,7 @@ validate without sending the report.
 ### Manage a vulnerability report
 
 Reproduce a report in a sandbox, or live on one of your pentest environments.
-Live runs check the deployed, reported version, and are enabled per organization.
+Live runs check the deployed, reported version.
 
 ```bash
 konvu finding vulnerability-report reproduce <id>
