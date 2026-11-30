@@ -1,6 +1,6 @@
 ---
 name: konvu-security-book
-version: 2.5.0
+version: 2.5.1
 description: "Read the company's Security Book in Konvu with the konvu CLI, and change the data behind it: company facts, infrastructure, threat model, a repository's or an app's threat profile, a repository's endpoints and data objects, products and apps, principles, triage instructions and the team's notes. Every page is read-only; Konvu rewrites them when their data or notes change. Covers what is editable and with which command, the get, dry run, approve, apply flow, and the history of edits and how to revert one. Use when the user or a task needs the company's security context (what it sells, its infrastructure, its threat model, the team's notes), asks what Konvu knows about the company, or wants to correct or change any of it."
 metadata:
   requires:
@@ -31,8 +31,8 @@ The Security Book is what Konvu knows about the company, as markdown pages. Konv
 | Threat model | `threat-model.md` | `konvu threat-model get` / `apply` |
 | A repository's threat profile | pages about that repository | `konvu threat-profile get` / `apply --repo <owner/name>` |
 | An app's threat profile: corrections on top of what its repositories say; they stay on the app and never change the repositories | the app's pages (`products/...`) | `konvu threat-profile get` / `apply --app <name or id>` (`get -o table` prints each attribute with who set it, the repositories it comes from, those with no value, and whether it was guessed) |
-| A repository's endpoints | Inventory › Endpoints | `konvu inventory endpoints get` / `apply --repo <owner/name>` |
-| A repository's data objects (its data schemas and their fields) | Inventory › Data objects | `konvu inventory data-objects get` / `apply --repo <owner/name>` |
+| A repository's endpoints | Repositories › the repository › Endpoints | `konvu inventory endpoints get` / `apply --repo <owner/name>` |
+| A repository's data objects (its data schemas and their fields) | Repositories › the repository › Data objects | `konvu inventory data-objects get` / `apply --repo <owner/name>` |
 | Products, modules and apps | `products/...` | `konvu inventory catalog get` / `apply` (the `konvu-catalog` skill) |
 | Principles | `security-principles.md` | `konvu principles push` (add), `accept` / `amend` / `decline` (Konvu's suggestions), `edit` / `delete` (active ones) |
 | Triage instructions of a repository | none | `konvu knowledge triage-instructions` |
@@ -52,7 +52,7 @@ An app's threat profile (`--app`) combines its repositories' profiles. A value y
 2. **Edit the file.** Change only the values the user asked for. A value is a text, a list of texts, or `null` for none; `null` clears it. Keep every other key and value as it is, and never touch `revision`: it names the version you read. The threat model's sections `assets`, `boundaries` and `exposures` show exactly the list you apply: an item you add is kept, and one you leave out stays hidden, even after later Konvu runs find it again. So remove an item by deleting it from the list, and keep every item the user did not ask to remove. The `endpoints` and `data_objects` lists work the same way: an endpoint is `{name, description, location, routes: [{method, path}]}` and a data object `{name, description, location, fields: [field names]}`; an item left exactly as printed stays Konvu's, one you add or change becomes the person's and is kept by every later mapping run, and one you leave out stays hidden even when a later run finds it again (to show it again, add it back by name). Names match ignoring case and punctuation, so never list two items that differ only that way.
 3. **Dry run.** Run `konvu company apply --file /tmp/company.json --dry-run`. It prints the change lines, one per field, and writes nothing.
 4. **Ask.** Show the user the change lines and ask whether to apply them. Apply only after an explicit yes. If the dry run lists a change they did not ask for, fix the file and dry-run again.
-5. **Apply.** Run the same command without `--dry-run`. It prints the changes applied and the new revision. Konvu rewrites the pages that show this data; read them again later with `konvu book read`. Endpoints and data objects show on the Security Book's Inventory, the dashboard and Konvu's PR check on their next read.
+5. **Apply.** Run the same command without `--dry-run`. It prints the changes applied and the new revision. Konvu rewrites the pages that show this data; read them again later with `konvu book read`. Endpoints and data objects show in the repository's Endpoints and Data objects tabs (open it from the Security Book's Repositories page) and in Konvu's PR check on their next read.
 6. **On `DATA_CHANGED` (exit 1)** the data changed since your `get` (someone else's edit, or Konvu's), and nothing was written. Go back to step 1, redo the edit on the new document, and dry-run and ask again. Never copy the new `revision` into your old file. **On exit 2** the file has problems: every one is listed; fix them and dry-run again. **On `OUTCOME_UNKNOWN` (exit 1)** the request failed after it was sent, so the change may have landed: check `konvu history` before trying again (for endpoints and data objects, run their `get`: `konvu history` does not list them).
 
 ## History and revert
