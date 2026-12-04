@@ -579,6 +579,10 @@ available, is listed separately under `fix_check`. Lifecycle counts show
 `reported` rows, `unique` canonical reports, and the dashboard's assessment
 `pills`. The disposition filter selects reports by dismissal state.
 
+On servers that provide an assessment summary, use `--fields assessment_summary`
+with `get` or `list` to select the lifecycle, run status, verdict, CVSS, and
+branch verification together.
+
 Reproduce a report in a sandbox, or live on one of your pentest environments.
 Live runs check the deployed, reported version.
 
