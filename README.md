@@ -565,7 +565,19 @@ The title is derived from the first Markdown heading or the file name. Pass
 `--title` to override it. Use `--file -` to read from stdin and `--dry-run` to
 validate without sending the report.
 
-### Manage a vulnerability report
+### Read and manage vulnerability reports
+
+```bash
+konvu finding vulnerability-report list --lifecycle open --triage exploitable
+konvu finding vulnerability-report counts --lifecycle open -o json
+konvu finding vulnerability-report get <id> --include reproduction \
+  --fields assessment_reproduction_id,reproduction,fix_check -o json
+```
+
+Reproduction detail follows the displayed assessment. A branch fix check, when
+available, is listed separately under `fix_check`. Lifecycle counts show
+`reported` rows, `unique` canonical reports, and the dashboard's assessment
+`pills`. The disposition filter selects reports by dismissal state.
 
 Reproduce a report in a sandbox, or live on one of your pentest environments.
 Live runs check the deployed, reported version.

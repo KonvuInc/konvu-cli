@@ -24,6 +24,7 @@ func (e *AuthenticationError) Error() string { return e.Message }
 type APIError struct {
 	Message    string
 	StatusCode int
+	Detail     string
 }
 
 func (e *APIError) Error() string { return e.Message }
@@ -167,6 +168,7 @@ func (c *Client) checkResponse(resp *http.Response) error {
 		return &APIError{
 			Message:    fmt.Sprintf("API error: %s", string(body)),
 			StatusCode: resp.StatusCode,
+			Detail:     ServerDetail(body),
 		}
 	}
 	return nil
