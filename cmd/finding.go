@@ -25,8 +25,9 @@ var findingCmd = &cobra.Command{
 Run without a subcommand in an interactive terminal to open the SCA findings
 browser. The browser requires a Konvu account and loads the first 50 findings.
 
-Use a source subcommand for SAST, secret, or container findings. Use explicit
-output flags on list commands for deterministic JSON, table, or CSV output.`,
+Use a source subcommand for SAST, secret, or container findings. For the
+Dashboard Reports queue, use finding vulnerability-report list --lifecycle open.
+Use explicit output flags on list commands for deterministic JSON, table, or CSV output.`,
 	Args: cobra.NoArgs,
 	RunE: runFindingRoot,
 }

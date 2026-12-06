@@ -567,21 +567,25 @@ validate without sending the report.
 
 ### Read and manage vulnerability reports
 
+Match the dashboard's Open queue with `--lifecycle open`. Add `--triage exploitable`
+to match the Exploitable tab. `--disposition open` includes fixed reports that
+haven't been dismissed.
+
 ```bash
-konvu finding vulnerability-report list --lifecycle open --triage exploitable
+konvu finding vulnerability-report list --lifecycle open \
+  --fields id,title,assessment_summary,canonical_report_id -o json
 konvu finding vulnerability-report counts --lifecycle open -o json
-konvu finding vulnerability-report get <id> --include reproduction \
-  --fields assessment_reproduction_id,reproduction,fix_check -o json
+konvu finding vulnerability-report get <id> --include reproduction,narrative -o json
 ```
 
-Reproduction detail follows the displayed assessment. A branch fix check, when
-available, is listed separately under `fix_check`. Lifecycle counts show
-`reported` rows, `unique` canonical reports, and the dashboard's assessment
-`pills`. The disposition filter selects reports by dismissal state.
+`assessment_summary` gives the displayed verdict, selected run status, and
+lifecycle. `canonical_report_id` identifies the original report on a duplicate row.
+Counts return `unique` canonical reports, `reported` submissions, and assessment
+tab counts under `pills`.
 
-On servers that provide an assessment summary, use `--fields assessment_summary`
-with `get` or `list` to select the lifecycle, run status, verdict, CVSS, and
-branch verification together.
+When available, observed impact is in `reproduction.assessment.impact_demonstrated`.
+`narrative` explains the selected run, and a branch fix check is reported separately.
+Use `--include all` for every available section. `--verbose` expands table output.
 
 Reproduce a report in a sandbox, or live on one of your pentest environments.
 Live runs check the deployed, reported version.

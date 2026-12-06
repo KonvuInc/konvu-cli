@@ -3,6 +3,7 @@ package output
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -173,6 +174,11 @@ func wordWrap(text string, width int) []string {
 }
 
 func FormatTable(data map[string]any, columns []string, listKey string, styleCell StyleCellFunc) string {
+	return FormatTableWithFullColumns(data, columns, listKey, styleCell)
+}
+
+// FormatTableWithFullColumns keeps designated columns intact when fitting a table to the terminal.
+func FormatTableWithFullColumns(data map[string]any, columns []string, listKey string, styleCell StyleCellFunc, fullColumns ...string) string {
 	items, _ := data[listKey].([]any)
 
 	// Build headers
@@ -224,22 +230,28 @@ func FormatTable(data map[string]any, columns []string, listKey string, styleCel
 	}
 	budget := tw - totalGap - lastColMin
 
-	// Shrink non-last columns to fit within budget
-	usedByOthers := 0
-	for i := 0; i < lastCol; i++ {
-		usedByOthers += colWidths[i]
+	// Reserve space for columns whose values must stay copyable.
+	shrinkableWidth := 0
+	for i, col := range columns[:lastCol] {
+		if slices.Contains(fullColumns, col) {
+			budget -= colWidths[i]
+		} else {
+			shrinkableWidth += colWidths[i]
+		}
 	}
-	if usedByOthers > budget && budget > 0 {
-		for i := 0; i < lastCol; i++ {
-			colWidths[i] = colWidths[i] * budget / usedByOthers
-			if colWidths[i] < len(headers[i]) {
-				colWidths[i] = len(headers[i])
+	if len(fullColumns) > 0 {
+		budget = max(0, budget)
+	}
+	if shrinkableWidth > budget && (budget > 0 || len(fullColumns) > 0) {
+		for i, col := range columns[:lastCol] {
+			if !slices.Contains(fullColumns, col) {
+				colWidths[i] = max(len(headers[i]), colWidths[i]*budget/shrinkableWidth)
 			}
 		}
 	}
 
 	// Give last column all remaining space
-	usedByOthers = 0
+	usedByOthers := 0
 	for i := 0; i < lastCol; i++ {
 		usedByOthers += colWidths[i]
 	}
