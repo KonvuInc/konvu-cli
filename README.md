@@ -567,14 +567,15 @@ validate without sending the report.
 
 ### Read and manage vulnerability reports
 
-Match the dashboard's Open queue with `--lifecycle open`. Add `--triage exploitable`
-to match the Exploitable tab. `--disposition open` includes fixed reports that
+The dashboard opens on **Open → Completed**. Use `--lifecycle open --assessment-status completed`
+to match it. Add `--triage exploitable` for the Exploitable tab. Omit `--assessment-status`
+to see all open reports. `--disposition open` also includes fixed reports that
 haven't been dismissed.
 
 ```bash
-konvu finding vulnerability-report list --lifecycle open \
+konvu finding vulnerability-report list --lifecycle open --assessment-status completed \
   --fields id,title,assessment_summary,canonical_report_id -o json
-konvu finding vulnerability-report counts --lifecycle open -o json
+konvu finding vulnerability-report counts --lifecycle open --assessment-status completed -o json
 konvu finding vulnerability-report get <id> --include reproduction,narrative -o json
 ```
 
