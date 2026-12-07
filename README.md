@@ -578,6 +578,11 @@ konvu finding vulnerability-report counts --lifecycle open -o json
 konvu finding vulnerability-report get <id> --include reproduction,narrative -o json
 ```
 
+Use `--assessment-status failed` with `list` or `counts` to find runs that failed
+before reaching a verdict. A finished run can be both `completed` and
+`inconclusive`. Read `get <id>` to see the failure reason and who can act, or
+the inconclusive explanation when one is available.
+
 `assessment_summary` gives the displayed verdict, selected run status, and
 lifecycle. `canonical_report_id` identifies the original report on a duplicate row.
 Counts return `unique` canonical reports, `reported` submissions, and assessment
