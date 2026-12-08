@@ -648,6 +648,27 @@ Use `--dry-run` with `steer`, `dismiss`, `reopen`, or `cve` to validate and prev
 operation without sending it. List dismissed reports with
 `konvu finding vulnerability-report list --disposition dismissed`.
 
+### Ticket bundle
+
+`ticket` prints the report's `ticket.md`, ready to paste into a tracker. `--out`
+writes every bundle file (ticket, transcript, scripts, configuration) byte for
+byte; `-o json` prints the whole bundle. Sandbox runs show lab credentials in
+clear; secrets of live environments are never shown.
+
+```bash
+konvu finding vulnerability-report ticket <id>
+konvu finding vulnerability-report ticket <id> --out ./ticket
+konvu finding vulnerability-report ticket <id> --reproduction-id <run-id> -o json
+```
+
+Set the release lines a repository supports, so reports carry one affected-versions
+row per line. The file is a JSON array of `{name, repo_url, ref}`; `[]` clears it.
+
+```bash
+konvu finding vulnerability-report release-lines set --repo github:acme/web --file lines.json
+konvu finding vulnerability-report release-lines get --repo github:acme/web
+```
+
 ### Pentest environments
 
 Pentest environments are deployed pre-production targets Konvu may reproduce
