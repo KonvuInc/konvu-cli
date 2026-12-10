@@ -388,8 +388,8 @@ func (c *Client) Patch(path string, data any) (any, error) {
 	return c.sendBody("PATCH", path, data)
 }
 
-// Put sends a PUT request with a JSON object body.
-func (c *Client) Put(path string, data map[string]any) (map[string]any, error) {
+// Put sends a PUT request with a JSON body.
+func (c *Client) Put(path string, data any) (map[string]any, error) {
 	result, err := c.sendBody("PUT", path, data)
 	if err != nil {
 		return nil, err
