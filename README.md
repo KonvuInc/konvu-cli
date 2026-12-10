@@ -652,11 +652,13 @@ operation without sending it. List dismissed reports with
 
 `ticket` prints the report's `ticket.md`, ready to paste into a tracker. `--out`
 writes every bundle file (ticket, transcript, scripts, configuration) byte for
-byte; `-o json` prints the whole bundle. Sandbox runs show lab credentials in
+byte; `-o json` prints the whole bundle. `--archive` saves the same ZIP as the
+dashboard to a new, private file. Sandbox runs show lab credentials in
 clear; secrets of live environments are never shown.
 
 ```bash
 konvu finding vulnerability-report ticket <id>
+konvu finding vulnerability-report ticket <id> --archive ./ticket.zip
 konvu finding vulnerability-report ticket <id> --out ./ticket
 konvu finding vulnerability-report ticket <id> --reproduction-id <run-id> -o json
 ```
