@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -220,9 +221,30 @@ func (c *Client) GetText(path string, params map[string]any, maxBytes int64) (st
 	return string(body), nil
 }
 
+// GetZIP opens an authenticated ZIP download. The caller closes the body.
+func (c *Client) GetZIP(path string) (io.ReadCloser, error) {
+	client := *c.httpClient
+	// Archive downloads are served directly. Keep authorization on the API host.
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := c.sendQueryWith(&client, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if resp.StatusCode != http.StatusOK || mediaType != "application/zip" {
+		resp.Body.Close()
+		return nil, errors.New("server did not return a ZIP archive")
+	}
+	return resp.Body, nil
+}
+
 // sendQuery sends a request whose arguments travel as query parameters. The caller closes the
 // body of the response it gets; an error response is already read and closed.
 func (c *Client) sendQuery(method, path string, params map[string]any) (*http.Response, error) {
+	return c.sendQueryWith(c.httpClient, method, path, params)
+}
+
+func (c *Client) sendQueryWith(client *http.Client, method, path string, params map[string]any) (*http.Response, error) {
 	reqURL := c.baseURL + path
 	if len(params) > 0 {
 		values := url.Values{}
@@ -252,7 +274,7 @@ func (c *Client) sendQuery(method, path string, params map[string]any) (*http.Re
 	}
 	req.Header.Set("Authorization", auth)
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
