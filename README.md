@@ -586,6 +586,10 @@ the inconclusive explanation when one is available.
 
 `assessment_summary` gives the displayed verdict, selected run status, and
 lifecycle. `canonical_report_id` identifies the original report on a duplicate row.
+`severity` is the one Konvu proved, or the one the report claims until then;
+`severity_basis` says `proven` or `claimed`. `target_kind` says whether the run was
+`live` or `sandbox`, `cvss_vector`, `privileges_required` and `pr_verified` describe
+the proven attack, and `konvu_url` opens the report in Konvu.
 Counts return `unique` canonical reports, `reported` submissions, and assessment
 tab counts under `pills`.
 
