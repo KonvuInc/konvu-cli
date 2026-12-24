@@ -193,7 +193,7 @@ func FormatTableWithFullColumns(data map[string]any, columns []string, listKey s
 		row, _ := item.(map[string]any)
 		cells := make([]string, len(columns))
 		for c, col := range columns {
-			val := fmt.Sprintf("%v", row[col])
+			val := cellText(row[col])
 			if styleCell != nil {
 				val = styleCell(col, val)
 			}

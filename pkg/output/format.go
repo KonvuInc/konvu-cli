@@ -51,6 +51,14 @@ func FormatJSON(data any) string {
 	return string(b)
 }
 
+// cellText renders a null or absent value as a blank cell, not "<nil>".
+func cellText(value any) string {
+	if value == nil {
+		return ""
+	}
+	return fmt.Sprintf("%v", value)
+}
+
 func FormatCSV(data map[string]any, columns []string, listKey string) string {
 	var sb strings.Builder
 	w := csv.NewWriter(&sb)
@@ -64,7 +72,7 @@ func FormatCSV(data map[string]any, columns []string, listKey string) string {
 		row, _ := item.(map[string]any)
 		record := make([]string, len(columns))
 		for i, col := range columns {
-			record[i] = fmt.Sprintf("%v", row[col])
+			record[i] = cellText(row[col])
 		}
 		w.Write(record)
 	}
