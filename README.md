@@ -654,7 +654,9 @@ operation without sending it. List dismissed reports with
 
 ### Ticket bundle
 
-`ticket` prints the report's `ticket.md`, ready to paste into a tracker. `--out`
+`ticket` prints the report's `ticket.md`, ready to paste into a tracker. `--steps`
+prints how to replay the proof instead: setup, one curl per step and the answer to
+expect. Only runs on a pentest environment have it. `--out`
 writes every bundle file (ticket, transcript, scripts, configuration) byte for
 byte; `-o json` prints the whole bundle. `--archive` saves the same ZIP as the
 dashboard to a new, private file. Sandbox runs show lab credentials in
@@ -662,6 +664,7 @@ clear; secrets of live environments are never shown.
 
 ```bash
 konvu finding vulnerability-report ticket <id>
+konvu finding vulnerability-report ticket <id> --steps
 konvu finding vulnerability-report ticket <id> --archive ./ticket.zip
 konvu finding vulnerability-report ticket <id> --out ./ticket
 konvu finding vulnerability-report ticket <id> --reproduction-id <run-id> -o json
