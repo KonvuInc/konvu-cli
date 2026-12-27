@@ -100,11 +100,13 @@ func TestReportScopeWrites(t *testing.T) {
 	t.Cleanup(resetCoverageFlags)
 	for _, line := range []string{
 		"create Live --environment staging,qa --reproduction CRITICAL,MEDIUM",
+		"create Triage --environment qa",
 		"add Staging --environment qa",
 		"remove Staging --environment " + coverageEnvStaging,
 		"severities Staging --reproduction all",
 		"delete Staging",
 	} {
+		resetCoverageFlags()
 		rootCmd.SetArgs(append([]string{"coverage"}, append(strings.Fields(line), "--product", reportsProduct)...))
 		if err := rootCmd.Execute(); err != nil {
 			t.Fatalf("%s: %v", line, err)
@@ -116,6 +118,10 @@ func TestReportScopeWrites(t *testing.T) {
 		{http.MethodPost, reportScopesPath, map[string]any{
 			"name": "Live", "step": "reproduce", "target_kind": "live", "severities": []any{"critical", "medium"},
 			"all_programs": false, "program_ids": []any{}, "environment_ids": []any{hexID(coverageEnvStaging), hexID(coverageEnvQA)},
+		}},
+		{http.MethodPost, reportScopesPath, map[string]any{
+			"name": "Triage", "step": "triage",
+			"all_programs": false, "program_ids": []any{}, "environment_ids": []any{hexID(coverageEnvQA)},
 		}},
 		{http.MethodPatch, scope, map[string]any{"add_environment_ids": []any{hexID(coverageEnvQA)}}},
 		{http.MethodPatch, scope, map[string]any{"remove_environment_ids": []any{hexID(coverageEnvStaging)}}},

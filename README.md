@@ -847,6 +847,9 @@ konvu coverage remove "Production" org/web
 konvu coverage create "Staging" --product reports --environment staging --reproduction CRITICAL,HIGH
 konvu coverage add "Staging" --product reports --environment qa
 
+# Only triage the vulnerability reports of an environment
+konvu coverage create "Triage only" --product reports --environment qa
+
 # Change the severities a task runs on
 konvu coverage severities "Production" --analysis all
 
@@ -856,7 +859,7 @@ konvu coverage delete "Production" --product sca
 
 Severities are `CRITICAL`, `HIGH`, `MEDIUM` (alias for `MODERATE`), `LOW`, or `all`. Remediation runs on every severity. Use `--dry-run` on any change to preview.
 
-A Reports scope covers the reports attached to its environments. A report submitted without one is attached when a single environment lists its repository; when several do, it is triaged, then waits for you to pick. Pass `--product reports` to change a Reports scope. One that covers repositories is listed too, and its repositories are edited in the dashboard.
+A Reports scope covers the reports attached to its environments. A report submitted without one is attached when a single environment lists its repository; when several do, it is triaged, then waits for you to pick. Leave `--reproduction` out to only triage them. Pass `--product reports` to change a Reports scope. One that covers repositories is listed too, and its repositories are edited in the dashboard.
 
 ### `konvu inventory` — Understand repositories and their security context
 

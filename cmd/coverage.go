@@ -52,8 +52,9 @@ sast), like a row of the dashboard's Coverage page:
   reproduction  Reproduction, on the severities picked
   remediation   Remediation, on every severity
 
-A Reports scope (reports) reproduces new vulnerability reports live on your
-pentest environments. Pass --product reports to change one.
+A Reports scope (reports) triages the vulnerability reports of your pentest
+environments and, with --reproduction, reproduces the new ones live. Pass
+--product reports to change one.
 
 Scopes are named; pass --product when an SCA and a SAST scope share a name.
 Repositories are identified by owner/name, URL, Konvu id, or a name only one
@@ -76,7 +77,8 @@ Severities are CRITICAL, HIGH, MEDIUM, LOW, or all.
 Exit codes: 0 success, 1 general error, 2 invalid arguments, 3 not found, 4 auth failed`,
 	Example: `  konvu coverage create "Production" --product sca --repo org/api,org/web --analysis CRITICAL,HIGH --remediation
   konvu coverage create "Everything" --product sast --repo org/api --analysis all
-  konvu coverage create "Staging" --product reports --environment staging --reproduction CRITICAL,HIGH`,
+  konvu coverage create "Staging" --product reports --environment staging --reproduction CRITICAL,HIGH
+  konvu coverage create "Triage only" --product reports --environment qa`,
 	Args: cobra.ExactArgs(1),
 	RunE: runCoverageCreate,
 }

@@ -144,27 +144,29 @@ func triageOnly(scope map[string]any) bool {
 	return getStr(scope, "step") == "triage"
 }
 
-// reportScopeCreate is the call creating a live Reports scope on environments.
+// reportScopeCreate is the call creating a Reports scope on environments: live
+// with --reproduction, triage only without.
 func reportScopeCreate(cmd *cobra.Command, client *api.Client, name string, format output.OutputFormat) scopeWrite {
 	for _, flag := range []string{"repo", "analysis", "remediation"} {
 		if cmd.Flags().Changed(flag) {
 			handleCoverageError(usageError(fmt.Sprintf("A Reports scope takes --environment and --reproduction, not --%s.", flag)), format)
 		}
 	}
-	on, severities := taskFlag(cmd, coverageTasks[1], format)
-	if !on {
-		handleCoverageError(usageError("Pass the severities to reproduce with --reproduction."), format)
-	}
-	return scopeWrite{http.MethodPost, reportScopesPath, map[string]any{
-		"name": name, "step": "reproduce", "target_kind": "live", "severities": reportSeverities(severities),
+	body := map[string]any{
+		"name": name, "step": "triage",
 		"all_programs": false, "program_ids": []string{}, "environment_ids": environmentIDsOrExit(cmd, client, format),
-	}}
+	}
+	if on, severities := taskFlag(cmd, coverageTasks[1], format); on {
+		body["step"], body["target_kind"], body["severities"] = "reproduce", "live", reportSeverities(severities)
+	}
+	return scopeWrite{http.MethodPost, reportScopesPath, body}
 }
 
 // reportScopeMembers is the call adding or removing a scope's environments.
 func reportScopeMembers(cmd *cobra.Command, client *api.Client, row scopeRow, format output.OutputFormat) scopeWrite {
 	scope := row.byStep["reproduction"]
-	if getStr(scope, "target_kind") != "live" || scope["all_programs"] == true || len(getSlice(scope, "program_ids")) > 0 {
+	sandbox := !triageOnly(scope) && getStr(scope, "target_kind") != "live"
+	if sandbox || scope["all_programs"] == true || len(getSlice(scope, "program_ids")) > 0 {
 		handleCoverageError(usageError(fmt.Sprintf("Scope %q covers repositories, not environments. Edit it in the dashboard.", row.name)), format)
 	}
 	key := "add_environment_ids"

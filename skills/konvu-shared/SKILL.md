@@ -96,7 +96,7 @@ konvu pentest-environment edit <environment> --file <json>|- [--dry-run]  # Repl
 konvu pentest-environment delete <environment> [--yes] [--dry-run]        # Delete it and its secrets; --yes without a terminal
 konvu finding vulnerability-report reproduce <id> --environment <environment>  # Run live on it (reported version only)
 konvu finding vulnerability-report list --environment <environment>|none       # Reports attached to it, or to none
-konvu coverage create <name> --product reports --environment <environment> --reproduction CRITICAL,HIGH [--dry-run]  # Reproduce its new reports live
+konvu coverage create <name> --product reports --environment <environment> [--reproduction CRITICAL,HIGH] [--dry-run]  # Triage its reports, and reproduce the new ones live
 konvu coverage add|remove <scope> --product reports --environment <environment> [--dry-run]  # Change a Reports scope's environments
 ```
 
