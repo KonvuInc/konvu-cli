@@ -52,6 +52,9 @@ sast), like a row of the dashboard's Coverage page:
   reproduction  Reproduction, on the severities picked
   remediation   Remediation, on every severity
 
+A Reports scope (reports) reproduces new vulnerability reports live on your
+pentest environments. Pass --product reports to change one.
+
 Scopes are named; pass --product when an SCA and a SAST scope share a name.
 Repositories are identified by owner/name, URL, Konvu id, or a name only one
 repository has, like api for acme/api.`,
@@ -72,25 +75,28 @@ Severities are CRITICAL, HIGH, MEDIUM, LOW, or all.
 
 Exit codes: 0 success, 1 general error, 2 invalid arguments, 3 not found, 4 auth failed`,
 	Example: `  konvu coverage create "Production" --product sca --repo org/api,org/web --analysis CRITICAL,HIGH --remediation
-  konvu coverage create "Everything" --product sast --repo org/api --analysis all`,
+  konvu coverage create "Everything" --product sast --repo org/api --analysis all
+  konvu coverage create "Staging" --product reports --environment staging --reproduction CRITICAL,HIGH`,
 	Args: cobra.ExactArgs(1),
 	RunE: runCoverageCreate,
 }
 
 var coverageAddCmd = &cobra.Command{
-	Use:     "add <scope> <repo>...",
-	Short:   "Add repositories to a scope",
-	Example: `  konvu coverage add "Production" github:org/repo`,
-	Args:    cobra.MinimumNArgs(2),
-	RunE:    runCoverageMembers,
+	Use:   "add <scope> [<repo>...]",
+	Short: "Add repositories to a scope, or environments to a Reports scope",
+	Example: `  konvu coverage add "Production" github:org/repo
+  konvu coverage add "Staging" --product reports --environment qa`,
+	Args: cobra.MinimumNArgs(1),
+	RunE: runCoverageMembers,
 }
 
 var coverageRemoveCmd = &cobra.Command{
-	Use:     "remove <scope> <repo>...",
-	Short:   "Remove repositories from a scope",
-	Example: `  konvu coverage remove "Production" github:org/repo`,
-	Args:    cobra.MinimumNArgs(2),
-	RunE:    runCoverageMembers,
+	Use:   "remove <scope> [<repo>...]",
+	Short: "Remove repositories from a scope, or environments from a Reports scope",
+	Example: `  konvu coverage remove "Production" github:org/repo
+  konvu coverage remove "Staging" --product reports --environment qa`,
+	Args: cobra.MinimumNArgs(1),
+	RunE: runCoverageMembers,
 }
 
 var coverageSeveritiesCmd = &cobra.Command{
@@ -150,6 +156,19 @@ func runCoverageList(cmd *cobra.Command, args []string) error {
 		rows = rowsWithRepo(rows, id)
 	}
 
+	// SCA and SAST scopes still list when the Reports ones cannot be read.
+	names := map[string]string{}
+	if repoFilter == "" {
+		reports, err := fetchReportRows(client)
+		if err != nil {
+			output.PrintStderr("Reports scopes are missing: " + err.Error())
+		}
+		if names, err = environmentNames(client, reports); err != nil {
+			output.PrintStderr("Environments show as ids: " + err.Error())
+		}
+		rows = append(rows, reports...)
+	}
+
 	if quiet {
 		for _, row := range rows {
 			fmt.Println(row.name)
@@ -160,6 +179,10 @@ func runCoverageList(cmd *cobra.Command, args []string) error {
 	if format == output.JSON {
 		items := make([]map[string]any, 0, len(rows))
 		for _, row := range rows {
+			if row.product == reportsProduct {
+				items = append(items, reportJSON(row, names))
+				continue
+			}
 			items = append(items, row.json(known))
 		}
 		fmt.Println(output.FormatJSON(map[string]any{"scopes": items}))
@@ -168,13 +191,17 @@ func runCoverageList(cmd *cobra.Command, args []string) error {
 
 	items := make([]any, 0, len(rows))
 	for _, row := range rows {
+		if row.product == reportsProduct {
+			items = append(items, reportCells(row, names))
+			continue
+		}
 		items = append(items, row.cells(known))
 	}
 	columns := []string{"scope", "product"}
 	for _, task := range coverageTasks {
 		columns = append(columns, task.column)
 	}
-	columns = append(columns, "repositories")
+	columns = append(columns, "repositories", "environments")
 	if format == output.CSV {
 		fmt.Print(output.FormatCSV(map[string]any{"scopes": items}, columns, "scopes"))
 		return nil
@@ -189,15 +216,20 @@ func runCoverageCreate(cmd *cobra.Command, args []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	format := output.DetectOutputFormat(mustOutputFlag(cmd))
 
-	if !contains(coverageProducts, product) {
-		handleCoverageError(usageError("Pass --product sca or --product sast."), format)
+	if product != reportsProduct && !contains(coverageProducts, product) {
+		handleCoverageError(usageError("Pass --product sca, --product sast or --product reports."), format)
 	}
-	if len(repoArgs) == 0 {
-		handleCoverageError(usageError("Pass the repositories with --repo."), format)
+	if err := checkMembers(cmd, product, repoArgs); err != nil {
+		handleCoverageError(err, format)
 	}
 
 	client := api.NewClient("", "")
 	defer client.Close()
+
+	if product == reportsProduct {
+		applyScopeWrites(client, []scopeWrite{reportScopeCreate(cmd, client, args[0], format)}, dryRun, format, "create")
+		return nil
+	}
 
 	repos, _ := fetchCoverage(client, format)
 	ids := resolveRepoIDsOrExit(repos, repoArgs, format)
@@ -224,7 +256,8 @@ func runCoverageCreate(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// runCoverageMembers adds or removes repositories on every task of a scope.
+// runCoverageMembers adds or removes repositories on every task of a scope,
+// or environments on a Reports scope.
 func runCoverageMembers(cmd *cobra.Command, args []string) error {
 	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	format := output.DetectOutputFormat(mustOutputFlag(cmd))
@@ -232,7 +265,17 @@ func runCoverageMembers(cmd *cobra.Command, args []string) error {
 	client := api.NewClient("", "")
 	defer client.Close()
 
+	product, _ := cmd.Flags().GetString("product")
+	if err := checkMembers(cmd, product, args[1:]); err != nil {
+		handleCoverageError(err, format)
+	}
+
 	row := findScopeRowOrExit(cmd, client, args[0], format)
+	if row.product == reportsProduct {
+		applyScopeWrites(client, []scopeWrite{reportScopeMembers(cmd, client, row, format)}, dryRun, format, cmd.Name())
+		return nil
+	}
+
 	repos, _ := fetchCoverage(client, format)
 	ids := resolveRepoIDsOrExit(repos, args[1:], format)
 
@@ -243,7 +286,7 @@ func runCoverageMembers(cmd *cobra.Command, args []string) error {
 
 	var writes []scopeWrite
 	for _, scope := range row.scopes() {
-		writes = append(writes, scopeWrite{http.MethodPatch, scopePath(scope), map[string]any{key: ids}})
+		writes = append(writes, scopeWrite{http.MethodPatch, row.path(scope), map[string]any{key: ids}})
 	}
 	applyScopeWrites(client, writes, dryRun, format, cmd.Name())
 	return nil
@@ -270,10 +313,13 @@ func runCoverageSeverities(cmd *cobra.Command, args []string) error {
 		}
 
 		scope := row.byStep[task.step]
-		if scope == nil {
+		if scope == nil || triageOnly(scope) {
 			handleCoverageError(usageError(fmt.Sprintf("Scope %q does not run %s.", row.name, task.flag)), format)
 		}
-		writes = append(writes, scopeWrite{http.MethodPatch, scopePath(scope), map[string]any{"severities": severities}})
+		if row.product == reportsProduct {
+			severities = reportSeverities(severities)
+		}
+		writes = append(writes, scopeWrite{http.MethodPatch, row.path(scope), map[string]any{"severities": severities}})
 	}
 	if len(writes) == 0 {
 		handleCoverageError(usageError("Pass --analysis or --reproduction."), format)
@@ -294,7 +340,7 @@ func runCoverageDelete(cmd *cobra.Command, args []string) error {
 
 	var writes []scopeWrite
 	for _, scope := range row.scopes() {
-		writes = append(writes, scopeWrite{Method: http.MethodDelete, Path: scopePath(scope)})
+		writes = append(writes, scopeWrite{Method: http.MethodDelete, Path: row.path(scope)})
 	}
 	applyScopeWrites(client, writes, dryRun, format, "delete")
 	return nil
@@ -375,7 +421,18 @@ func rowsWithRepo(rows []scopeRow, id string) []scopeRow {
 
 func findScopeRowOrExit(cmd *cobra.Command, client *api.Client, name string, format output.OutputFormat) scopeRow {
 	product, _ := cmd.Flags().GetString("product")
-	row, err := findScopeRow(fetchScopeRows(client, format), name, product)
+	var rows []scopeRow
+	if product == reportsProduct {
+		reports, err := fetchReportRows(client)
+		if err != nil {
+			handleCoverageError(err, format)
+		}
+		rows = reports
+	} else {
+		rows = fetchScopeRows(client, format)
+	}
+
+	row, err := findScopeRow(rows, name, product)
 	if err != nil {
 		handleCoverageError(err, format)
 	}
@@ -402,8 +459,16 @@ func findScopeRow(rows []scopeRow, name, product string) (scopeRow, *clierrors.C
 		return scopeRow{}, &clierrors.CLIError{
 			Code:       "SCOPE_NOT_FOUND",
 			Message:    fmt.Sprintf("No scope named %q.", name),
-			Suggestion: "Run 'konvu coverage list' to see scopes.",
+			Suggestion: "Run 'konvu coverage list' to see scopes. A Reports scope needs --product reports.",
 			ExitCode:   clierrors.ExitNotFound,
+		}
+	}
+	if product == reportsProduct {
+		return scopeRow{}, &clierrors.CLIError{
+			Code:       "AMBIGUOUS_SCOPE",
+			Message:    fmt.Sprintf("Several Reports scopes are named %q.", name),
+			Suggestion: "Rename one in the dashboard.",
+			ExitCode:   clierrors.ExitUsageError,
 		}
 	}
 	return scopeRow{}, &clierrors.CLIError{
@@ -496,7 +561,10 @@ func (r scopeRow) cells(known map[string]bool) map[string]any {
 	return cells
 }
 
-func scopePath(scope map[string]any) string {
+func (r scopeRow) path(scope map[string]any) string {
+	if r.product == reportsProduct {
+		return reportScopesPath + "/" + getStr(scope, "id")
+	}
 	return coverageScopesPath + "/" + getStr(scope, "id")
 }
 
@@ -722,11 +790,11 @@ func handleCoverageError(err error, format output.OutputFormat) {
 }
 
 func init() {
-	coverageListCmd.Flags().StringP("repo", "r", "", "Only scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
+	coverageListCmd.Flags().StringP("repo", "r", "", "Only SCA and SAST scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
 	coverageListCmd.Flags().StringP("output", "o", "", "Output format: json, table, csv")
 	coverageListCmd.Flags().BoolP("quiet", "q", false, "Print only scope names")
 
-	coverageCreateCmd.Flags().String("product", "", "Finding type: sca or sast")
+	coverageCreateCmd.Flags().String("product", "", "Finding type: sca, sast or reports")
 	coverageCreateCmd.Flags().StringSlice("repo", nil, "Repositories to cover: owner/name, a URL, a Konvu id, or a name only one repository has (repeatable)")
 	coverageCreateCmd.Flags().StringSlice("analysis", nil, "Run Exploitability analysis on these severities (or all)")
 	coverageCreateCmd.Flags().StringSlice("reproduction", nil, "Run Reproduction on these severities (or all)")
@@ -735,8 +803,11 @@ func init() {
 	coverageSeveritiesCmd.Flags().StringSlice("analysis", nil, "Exploitability analysis severities (or all)")
 	coverageSeveritiesCmd.Flags().StringSlice("reproduction", nil, "Reproduction severities (or all)")
 
+	for _, c := range []*cobra.Command{coverageCreateCmd, coverageAddCmd, coverageRemoveCmd} {
+		c.Flags().StringSlice("environment", nil, "Pentest environments of a Reports scope, by name or id (repeatable)")
+	}
 	for _, c := range []*cobra.Command{coverageAddCmd, coverageRemoveCmd, coverageSeveritiesCmd, coverageDeleteCmd} {
-		c.Flags().String("product", "", "sca or sast, when both have a scope with this name")
+		c.Flags().String("product", "", "sca or sast, when both have a scope with this name; reports for a Reports scope")
 	}
 	for _, c := range []*cobra.Command{coverageCreateCmd, coverageAddCmd, coverageRemoveCmd, coverageSeveritiesCmd, coverageDeleteCmd} {
 		c.Flags().Bool("dry-run", false, "Preview without applying")
@@ -747,7 +818,7 @@ func init() {
 
 	// Bare `konvu coverage` lists, matching the dismiss alias pattern.
 	coverageCmd.RunE = runCoverageList
-	coverageCmd.Flags().StringP("repo", "r", "", "Only scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
+	coverageCmd.Flags().StringP("repo", "r", "", "Only SCA and SAST scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
 	coverageCmd.Flags().StringP("output", "o", "", "Output format: json, table, csv")
 	coverageCmd.Flags().BoolP("quiet", "q", false, "Print only scope names")
 
