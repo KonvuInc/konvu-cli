@@ -590,6 +590,9 @@ lifecycle. `canonical_report_id` identifies the original report on a duplicate r
 `severity_basis` says `proven` or `claimed`. `target_kind` says whether the run was
 `live` or `sandbox`, `cvss_vector`, `privileges_required` and `pr_verified` describe
 the proven attack, and `konvu_url` opens the report in Konvu.
+`environment_id` is the pentest environment the report is attached to. Filter
+`list` and `counts` on it with `--environment <name|id>`, or `--environment none`
+for reports attached to no environment.
 Counts return `unique` canonical reports, `reported` submissions, and assessment
 tab counts under `pills`.
 
@@ -840,6 +843,10 @@ konvu coverage create "Production" --product sca --repo org/api,org/web \
 konvu coverage add "Production" org/billing
 konvu coverage remove "Production" org/web
 
+# Reproduce new vulnerability reports live on your pentest environments
+konvu coverage create "Staging" --product reports --environment staging --reproduction CRITICAL,HIGH
+konvu coverage add "Staging" --product reports --environment qa
+
 # Change the severities a task runs on
 konvu coverage severities "Production" --analysis all
 
@@ -848,6 +855,8 @@ konvu coverage delete "Production" --product sca
 ```
 
 Severities are `CRITICAL`, `HIGH`, `MEDIUM` (alias for `MODERATE`), `LOW`, or `all`. Remediation runs on every severity. Use `--dry-run` on any change to preview.
+
+A Reports scope covers the reports attached to its environments. A report submitted without one is attached when a single environment lists its repository; when several do, it is triaged, then waits for you to pick. Pass `--product reports` to change a Reports scope. One that covers repositories is listed too, and its repositories are edited in the dashboard.
 
 ### `konvu inventory` — Understand repositories and their security context
 

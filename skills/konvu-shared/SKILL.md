@@ -95,6 +95,9 @@ konvu pentest-environment create --file <json>|- [--dry-run]              # New 
 konvu pentest-environment edit <environment> --file <json>|- [--dry-run]  # Replace it: the file is 'get', edited
 konvu pentest-environment delete <environment> [--yes] [--dry-run]        # Delete it and its secrets; --yes without a terminal
 konvu finding vulnerability-report reproduce <id> --environment <environment>  # Run live on it (reported version only)
+konvu finding vulnerability-report list --environment <environment>|none       # Reports attached to it, or to none
+konvu coverage create <name> --product reports --environment <environment> --reproduction CRITICAL,HIGH [--dry-run]  # Reproduce its new reports live
+konvu coverage add|remove <scope> --product reports --environment <environment> [--dry-run]  # Change a Reports scope's environments
 ```
 
 Secrets go only via `--file`/stdin, never in a flag; `get` shows which are set (`secrets_set`), never their values. In `edit`, a secret left out or null keeps its value, `""` clears it. `--dry-run` masks secret values. A refused live run (`live_company_unlinked`, `environment_busy`) exits 1 with the next step. Change environments only when the user asks, after showing them the dry run.
