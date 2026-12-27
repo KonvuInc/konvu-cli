@@ -18,14 +18,15 @@ const (
 	coverageEnvQA      = "0190bbbb-0000-0000-0000-00000000000b"
 )
 
-// serveCoverage answers the Coverage reads and records the writes.
+// serveCoverage answers the Coverage reads and records the writes. As the real
+// API, it lists environments without dashes in their ids, and scopes with.
 func serveCoverage(t *testing.T, writes *[]scopeWrite) {
 	t.Helper()
 	answers := map[string]string{
 		coverageScopesPath: `{"scopes":[]}`,
 		coverageConfigPath: `{"repositories":[]}`,
-		pentestEnvPath:     `[{"id":"` + coverageEnvStaging + `","name":"staging"},{"id":"` + coverageEnvQA + `","name":"qa"}]`,
-		pentestEnvPath + "/" + coverageEnvStaging: `{"id":"` + coverageEnvStaging + `","name":"staging"}`,
+		pentestEnvPath:     `[{"id":"` + hexID(coverageEnvStaging) + `","name":"staging"},{"id":"` + hexID(coverageEnvQA) + `","name":"qa"}]`,
+		pentestEnvPath + "/" + coverageEnvStaging: `{"id":"` + hexID(coverageEnvStaging) + `","name":"staging"}`,
 		reportScopesPath: `{"scopes":[
 			{"id":"s1","name":"Staging","step":"reproduce","target_kind":"live","severities":["critical","medium"],
 			 "all_programs":false,"program_ids":[],"environment_ids":["` + coverageEnvStaging + `"]},
@@ -114,10 +115,10 @@ func TestReportScopeWrites(t *testing.T) {
 	want := []scopeWrite{
 		{http.MethodPost, reportScopesPath, map[string]any{
 			"name": "Live", "step": "reproduce", "target_kind": "live", "severities": []any{"critical", "medium"},
-			"all_programs": false, "program_ids": []any{}, "environment_ids": []any{coverageEnvStaging, coverageEnvQA},
+			"all_programs": false, "program_ids": []any{}, "environment_ids": []any{hexID(coverageEnvStaging), hexID(coverageEnvQA)},
 		}},
-		{http.MethodPatch, scope, map[string]any{"add_environment_ids": []any{coverageEnvQA}}},
-		{http.MethodPatch, scope, map[string]any{"remove_environment_ids": []any{coverageEnvStaging}}},
+		{http.MethodPatch, scope, map[string]any{"add_environment_ids": []any{hexID(coverageEnvQA)}}},
+		{http.MethodPatch, scope, map[string]any{"remove_environment_ids": []any{hexID(coverageEnvStaging)}}},
 		{http.MethodPatch, scope, map[string]any{"severities": nil}},
 		{http.MethodDelete, scope, nil},
 	}

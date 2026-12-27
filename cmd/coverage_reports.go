@@ -69,7 +69,7 @@ func reportSeverities(severities any) any {
 	return out
 }
 
-// environmentNames maps environment ids to names, asked only when a row needs them.
+// environmentNames maps environment ids, without dashes, to names. Asked only when a row needs them.
 func environmentNames(client *api.Client, rows []scopeRow) (map[string]string, error) {
 	names := map[string]string{}
 	needed := false
@@ -86,7 +86,7 @@ func environmentNames(client *api.Client, rows []scopeRow) (map[string]string, e
 	}
 	for _, item := range items {
 		if env, ok := item.(map[string]any); ok {
-			names[getStr(env, "id")] = getStr(env, "name")
+			names[hexID(getStr(env, "id"))] = getStr(env, "name")
 		}
 	}
 	return names, nil
@@ -98,7 +98,7 @@ func reportJSON(row scopeRow, names map[string]string) map[string]any {
 	environments := []map[string]any{}
 	for _, v := range getSlice(scope, "environment_ids") {
 		id, _ := v.(string)
-		environments = append(environments, map[string]any{"id": id, "name": names[id]})
+		environments = append(environments, map[string]any{"id": id, "name": names[hexID(id)]})
 	}
 
 	tasks := map[string]any{}
@@ -134,7 +134,7 @@ func reportCells(row scopeRow, names map[string]string) map[string]any {
 	var shown []string
 	for _, v := range getSlice(scope, "environment_ids") {
 		id, _ := v.(string)
-		shown = append(shown, cmp.Or(names[id], id))
+		shown = append(shown, cmp.Or(names[hexID(id)], id))
 	}
 	cells["environments"] = strings.Join(shown, ", ")
 	return cells
