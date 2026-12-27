@@ -31,7 +31,9 @@ func serveCoverage(t *testing.T, writes *[]scopeWrite) {
 			{"id":"s1","name":"Staging","step":"reproduce","target_kind":"live","severities":["critical","medium"],
 			 "all_programs":false,"program_ids":[],"environment_ids":["` + coverageEnvStaging + `"]},
 			{"id":"s2","name":"All","step":"triage","target_kind":"sandbox","severities":null,
-			 "all_programs":true,"program_ids":[],"environment_ids":[]}]}`,
+			 "all_programs":true,"program_ids":[],"environment_ids":[]},
+			{"id":"s3","name":"Triaged","step":"triage","target_kind":"sandbox","severities":null,
+			 "all_programs":false,"program_ids":[],"environment_ids":["` + coverageEnvStaging + `"]}]}`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -100,25 +102,35 @@ func TestReportScopeWrites(t *testing.T) {
 	t.Cleanup(resetCoverageFlags)
 	for _, line := range []string{
 		"create Live --environment staging,qa --reproduction CRITICAL,MEDIUM",
+		"create Triage --environment qa",
 		"add Staging --environment qa",
 		"remove Staging --environment " + coverageEnvStaging,
+		"add Triaged --environment qa",
+		"remove Triaged --environment staging",
 		"severities Staging --reproduction all",
 		"delete Staging",
 	} {
+		resetCoverageFlags()
 		rootCmd.SetArgs(append([]string{"coverage"}, append(strings.Fields(line), "--product", reportsProduct)...))
 		if err := rootCmd.Execute(); err != nil {
 			t.Fatalf("%s: %v", line, err)
 		}
 	}
 
-	scope := reportScopesPath + "/s1"
+	scope, triaged := reportScopesPath+"/s1", reportScopesPath+"/s3"
 	want := []scopeWrite{
 		{http.MethodPost, reportScopesPath, map[string]any{
 			"name": "Live", "step": "reproduce", "target_kind": "live", "severities": []any{"critical", "medium"},
 			"all_programs": false, "program_ids": []any{}, "environment_ids": []any{hexID(coverageEnvStaging), hexID(coverageEnvQA)},
 		}},
+		{http.MethodPost, reportScopesPath, map[string]any{
+			"name": "Triage", "step": "triage",
+			"all_programs": false, "program_ids": []any{}, "environment_ids": []any{hexID(coverageEnvQA)},
+		}},
 		{http.MethodPatch, scope, map[string]any{"add_environment_ids": []any{hexID(coverageEnvQA)}}},
 		{http.MethodPatch, scope, map[string]any{"remove_environment_ids": []any{hexID(coverageEnvStaging)}}},
+		{http.MethodPatch, triaged, map[string]any{"add_environment_ids": []any{hexID(coverageEnvQA)}}},
+		{http.MethodPatch, triaged, map[string]any{"remove_environment_ids": []any{hexID(coverageEnvStaging)}}},
 		{http.MethodPatch, scope, map[string]any{"severities": nil}},
 		{http.MethodDelete, scope, nil},
 	}
