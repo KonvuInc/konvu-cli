@@ -833,7 +833,7 @@ Mirrors the dashboard's Coverage page. A scope runs tasks on a set of repositori
 ```bash
 # List scopes and their tasks (bare `konvu coverage` also lists)
 konvu coverage list
-konvu coverage list --repo org/api          # scopes covering one repository
+konvu coverage list --repo org/api          # SCA and SAST scopes covering one repository
 
 # Create a scope
 konvu coverage create "Production" --product sca --repo org/api,org/web \

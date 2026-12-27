@@ -160,14 +160,13 @@ func runCoverageList(cmd *cobra.Command, args []string) error {
 	names := map[string]string{}
 	if repoFilter == "" {
 		reports, err := fetchReportRows(client)
-		if err == nil {
-			names, err = environmentNames(client, reports)
-		}
 		if err != nil {
 			output.PrintStderr("Reports scopes are missing: " + err.Error())
-		} else {
-			rows = append(rows, reports...)
 		}
+		if names, err = environmentNames(client, reports); err != nil {
+			output.PrintStderr("Environments show as ids: " + err.Error())
+		}
+		rows = append(rows, reports...)
 	}
 
 	if quiet {
@@ -791,7 +790,7 @@ func handleCoverageError(err error, format output.OutputFormat) {
 }
 
 func init() {
-	coverageListCmd.Flags().StringP("repo", "r", "", "Only scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
+	coverageListCmd.Flags().StringP("repo", "r", "", "Only SCA and SAST scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
 	coverageListCmd.Flags().StringP("output", "o", "", "Output format: json, table, csv")
 	coverageListCmd.Flags().BoolP("quiet", "q", false, "Print only scope names")
 
@@ -819,7 +818,7 @@ func init() {
 
 	// Bare `konvu coverage` lists, matching the dismiss alias pattern.
 	coverageCmd.RunE = runCoverageList
-	coverageCmd.Flags().StringP("repo", "r", "", "Only scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
+	coverageCmd.Flags().StringP("repo", "r", "", "Only SCA and SAST scopes covering this repository: owner/name, a URL, its Konvu id, or a name only one repository has")
 	coverageCmd.Flags().StringP("output", "o", "", "Output format: json, table, csv")
 	coverageCmd.Flags().BoolP("quiet", "q", false, "Print only scope names")
 

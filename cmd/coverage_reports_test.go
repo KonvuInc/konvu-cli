@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/KonvuInc/konvu-cli/pkg/api"
+	"github.com/spf13/pflag"
 )
 
 const (
@@ -77,9 +78,25 @@ func TestReportScopeRows(t *testing.T) {
 	}
 }
 
+// resetCoverageFlags clears what a run left on the shared commands.
+func resetCoverageFlags() {
+	rootCmd.SetArgs(nil)
+	for _, command := range coverageCmd.Commands() {
+		command.Flags().VisitAll(func(flag *pflag.Flag) {
+			if list, ok := flag.Value.(pflag.SliceValue); ok {
+				_ = list.Replace(nil)
+			} else {
+				_ = flag.Value.Set(flag.DefValue)
+			}
+			flag.Changed = false
+		})
+	}
+}
+
 func TestReportScopeWrites(t *testing.T) {
 	var writes []scopeWrite
 	serveCoverage(t, &writes)
+	t.Cleanup(resetCoverageFlags)
 	for _, line := range []string{
 		"create Live --environment staging,qa --reproduction CRITICAL,MEDIUM",
 		"add Staging --environment qa",

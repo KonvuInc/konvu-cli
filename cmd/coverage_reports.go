@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -133,9 +134,7 @@ func reportCells(row scopeRow, names map[string]string) map[string]any {
 	var shown []string
 	for _, v := range getSlice(scope, "environment_ids") {
 		id, _ := v.(string)
-		if name := names[id]; name != "" {
-			shown = append(shown, name)
-		}
+		shown = append(shown, cmp.Or(names[id], id))
 	}
 	cells["environments"] = strings.Join(shown, ", ")
 	return cells
