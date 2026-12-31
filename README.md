@@ -288,6 +288,23 @@ konvu finding sast assess <detection-id>
 
 These commands request one assessment and return the API response. SAST uses `detection_id` from `finding sast list`. Normal assessment eligibility and credit limits apply: a finding Konvu will not assess exits `1` with a non-retryable error, `NOT_COVERED` when no coverage scope runs analysis on its repository (see `konvu coverage`). Use `-o json` for the raw response; bare `finding assess` is an SCA alias.
 
+### Answer Konvu's questions
+
+Konvu asks a question when it cannot tell on its own whether a vulnerability is exploitable. One answer can settle many findings.
+
+```bash
+# What Konvu asks and why, with the findings each question holds up
+konvu finding questions
+
+# Check what would be sent, then send it
+konvu finding answer <question-id> --text "No: the admin console only listens on the office network (deploy/ingress.yaml, line 12)" --dry-run
+konvu finding answer <question-id> --text "No: the admin console only listens on the office network (deploy/ingress.yaml, line 12)"
+```
+
+The question that holds up the most findings comes first. Both commands print text even when piped, with up to 10 findings per question; `-o json` has them all. An answer of up to 2,000 characters applies to every finding its question holds up, and Konvu then assesses them again: say what is true and where you saw it, and leave secrets and personal data out. To change or take back an answer, open one of its findings in the dashboard.
+
+Exit codes: `1` when the request failed or nothing was saved, `2` for an empty or too long answer, `3` when no pending question has that id, `4` when you are not signed in or your key is read-only. After "it may have been applied", list the questions again before you resend: one no longer listed was answered. To go through them with your coding agent, use the `/konvu-answer-questions` skill.
+
 ### Dismiss or reopen a finding
 
 ```bash
@@ -1031,7 +1048,7 @@ konvu skills install
 
 Skills are installed to `~/.claude/skills/` where Claude Code discovers them automatically — no configuration needed.
 
-Principles, PR checks and the Security Book come as these skills:
+Open questions, principles, PR checks and the Security Book come as these skills:
 
 - `/konvu-onboarding` — a short welcome, then your first principle with `konvu-principles`, then how Konvu enforces it; it asks you to log in only when the principle is saved
 - `/konvu-principles` — pick a repo and a theme, draft the principle that matters most by Konvu's guide (bundled with the skill), shape it together, then save it; `konvu login` is needed only for that save. It also changes or removes an active principle with `edit` and `delete`, after showing you the change
@@ -1042,6 +1059,7 @@ Principles, PR checks and the Security Book come as these skills:
 - `/konvu-clear <pr-url>` — make a PR Konvu Clear (no open findings): verifies each finding against the code, fixes the real ones in one commit, dismisses false positives with a reason, decides medium and low findings itself, asks you before accepting a high or critical risk, then waits for the re-check
 - `/konvu-catalog` — explore and fix your products, apps and components, with a dry run before any change
 - `/konvu-security-book` — read your Security Book, and change the data behind it (company facts, infrastructure, threat model, threat profiles) after a dry run you approve; it lists what is editable and with which command, and how to revert an edit
+- `/konvu-answer-questions`: answer the questions Konvu waits on. It looks for each answer in your code and tools without changing anything, sends only what it can prove, and asks you the rest one at a time
 
 To check the skills directory:
 
