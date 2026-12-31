@@ -30,9 +30,6 @@ dashboard's default report view, run
 
   konvu finding vulnerability-report list --lifecycle open --assessment-status completed
 
-'konvu finding questions' lists what Konvu needs to know to finish assessing
-findings, and 'konvu finding answer' replies.
-
 Use explicit output flags on list commands for deterministic JSON, table, or CSV output.`,
 	Args: cobra.NoArgs,
 	RunE: runFindingRoot,
