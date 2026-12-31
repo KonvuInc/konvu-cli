@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-//go:embed konvu-shared recipe-weekly-triage konvu-onboarding konvu-principles konvu-upload-principles konvu-decide-suggestions konvu-audit-principles konvu-review-pr-checks konvu-clear konvu-catalog konvu-security-book konvu-answer-questions
+//go:embed konvu-shared recipe-weekly-triage konvu-onboarding konvu-principles konvu-upload-principles konvu-decide-suggestions konvu-audit-principles konvu-review-pr-checks konvu-clear konvu-catalog konvu-security-book
 var embedded embed.FS
 
 // SkillDir pairs an embed directory name with its install directory name, and carries what the
@@ -108,14 +108,6 @@ var skillDirs = []SkillDir{
 		Pitch: []string{
 			"  Read your Security Book, and change the data behind it (company facts,",
 			"  threat model, threat profiles) with a dry run first. Run it with: /konvu-security-book",
-		},
-	},
-	{
-		EmbedName:   "konvu-answer-questions",
-		InstallName: "konvu-answer-questions",
-		Pitch: []string{
-			"  Answer the questions Konvu waits on: your agent looks in your code, sends only",
-			"  what it can prove and asks you the rest. Run it with: /konvu-answer-questions",
 		},
 	},
 }
