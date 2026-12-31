@@ -103,6 +103,8 @@ const helpAllFooter = `EXAMPLES
   konvu finding rate abc-123 agree --comment "Confirmed exploitable"
   konvu finding submit --repo github:org/repo --file snyk-findings.json
   konvu finding counts --group-by severity
+  konvu finding questions
+  konvu finding answer <question-id> --text "No: internal only (deploy/ingress.yaml, line 12)" --dry-run
   konvu vuln CVE-2024-1234 --include technical
   konvu metrics --since 90d --include trends --compare previous_period
   konvu dismiss --assessment false-positive --repo org/repo --dry-run
