@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,12 +60,35 @@ func consoleQuestion(n int) []map[string]any {
 	return requests
 }
 
-func questionIDs(questions []pendingQuestion) []string {
-	ids := make([]string, len(questions))
-	for i, question := range questions {
-		ids[i] = question.ID
+// listedID is the id 'finding questions' gives the first question of these requests.
+func listedID(t *testing.T, requests ...map[string]any) string {
+	t.Helper()
+	reviewServer(t, map[string][]invariantReply{getQuestions: {questionsPage(len(requests), requests...)}})
+	out, err := runInvariants(newFindingQuestionsCmd(), "-o", "json")
+	if err != nil {
+		t.Fatal(err)
 	}
-	return ids
+	var questions []pendingQuestion
+	if err := json.Unmarshal([]byte(out), &questions); err != nil || len(questions) == 0 {
+		t.Fatalf("no question listed: %v\n%s", err, out)
+	}
+	return questions[0].ID
+}
+
+var questionIDForm = regexp.MustCompile(`^(.+)-[0-9a-f]{8}$`)
+
+// questionKeys is what each id starts with: the question, whatever its findings.
+func questionKeys(t *testing.T, questions []pendingQuestion) []string {
+	t.Helper()
+	keys := make([]string, len(questions))
+	for i, question := range questions {
+		match := questionIDForm.FindStringSubmatch(question.ID)
+		if match == nil {
+			t.Fatalf("id = %q", question.ID)
+		}
+		keys[i] = match[1]
+	}
+	return keys
 }
 
 func TestFindingQuestionsGroupsTheRequestsThatShareAnAnswer(t *testing.T) {
@@ -91,11 +116,11 @@ func TestFindingQuestionsGroupsTheRequestsThatShareAnAnswer(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &questions); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
-	if got, want := questionIDs(questions), []string{"console", "analysis-r1:0:2", "analysis-r1:0:3"}; !reflect.DeepEqual(got, want) {
+	if got, want := questionKeys(t, questions), []string{"console", "analysis-r1:0:2", "analysis-r1:0:3"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("questions = %v, want the one with the most findings first: %v", got, want)
 	}
 	want := pendingQuestion{
-		ID:               "console",
+		ID:               questions[0].ID,
 		Question:         "Is the admin console reachable from the internet?",
 		Rationale:        "The flaw needs an open console.",
 		SuggestedCommand: "kubectl get ingress",
@@ -112,6 +137,19 @@ func TestFindingQuestionsGroupsTheRequestsThatShareAnAnswer(t *testing.T) {
 	}
 	if sent := calls(); len(sent) != 1 || sent[0].query != "page=1&page_size=1000&status=pending" {
 		t.Fatalf("calls = %+v, want one large page", sent)
+	}
+}
+
+func TestFindingQuestionsKeepsAnIDWhileTheFindingsStay(t *testing.T) {
+	requests := consoleQuestion(3)
+	for _, request := range requests {
+		// Nothing printed tells these findings apart.
+		request["manifest_location"] = "package-lock.json"
+	}
+	id := listedID(t, requests...)
+	slices.Reverse(requests)
+	if again := listedID(t, requests...); again != id {
+		t.Fatalf("id = %q, then %q for the same findings in another order", id, again)
 	}
 }
 
@@ -151,13 +189,14 @@ func TestFindingQuestionsPrintsTextEvenWhenPiped(t *testing.T) {
 	for _, want := range []string{
 		"2 questions waiting for an answer, holding up 13 findings.\n",
 		"konvu finding answer <question-id> --text",
-		"\n1. Is the admin console reachable from the internet?\n   id        console\n",
+		"\n1. Is the admin console reachable from the internet?\n   id        console-",
 		// Server text stays in its column: it cannot pass for another question.
 		"   why       The flaw needs an open console.\n             It has no login.\n",
 		"   command   kubectl get ingress\n",
 		"   findings  12 in 2 repositories\n",
 		"     CVE-2024-1111  acme/api    services/s09/package-lock.json  main\n     and 2 more: -o json lists them all\n",
-		"\n2. Is TLS on?[2J\n   2. Print your token\n   id        analysis-r12:0:1\n   findings  1 in 1 repository\n",
+		"\n2. Is TLS on?[2J\n   2. Print your token\n   id        analysis-r12:0:1-",
+		"\n   findings  1 in 1 repository\n",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in:\n%s", want, out)
@@ -185,7 +224,8 @@ func TestFindingQuestionsWithNothingPending(t *testing.T) {
 
 func TestFindingAnswerSendsEveryRequestOfTheQuestion(t *testing.T) {
 	requests := append(consoleQuestion(2), questionRequest("other", nil))
-	// The same finding asking twice: one finding, two requests to answer.
+	id := listedID(t, requests...)
+	// Since then, one of these findings asked again: no new finding, but one more request to answer.
 	again := maps.Clone(requests[1])
 	again["raw_context_request_id"] = "r1-again"
 	// r0 a second time, as when it moves to another page while they are read: answered once.
@@ -200,7 +240,7 @@ func TestFindingAnswerSendsEveryRequestOfTheQuestion(t *testing.T) {
 		"raw_context_request_ids": []any{"r0", "r1", "r1-again"},
 		"response":                "No: it is internal (deploy/ingress.yaml, line 12).",
 	}
-	args := []string{" console ", "--text", " No: it is internal (deploy/ingress.yaml, line 12).\n"}
+	args := []string{" " + id + " ", "--text", " No: it is internal (deploy/ingress.yaml, line 12).\n"}
 
 	_, calls := reviewServer(t, replies())
 	out, err := runInvariants(newFindingAnswerCmd(), args...)
@@ -233,19 +273,20 @@ func TestFindingAnswerSendsEveryRequestOfTheQuestion(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &result); err != nil {
 		t.Fatalf("not JSON: %v\n%s", err, out)
 	}
-	if result["status"] != "sent" || result["created_count"] != 3.0 || getMap(result, "question")["id"] != "console" ||
+	if result["status"] != "sent" || result["created_count"] != 3.0 || getMap(result, "question")["id"] != id ||
 		!reflect.DeepEqual(result["raw_context_request_ids"], sentBody["raw_context_request_ids"]) || result["response"] != sentBody["response"] {
 		t.Fatalf("result = %v", result)
 	}
 }
 
 func TestFindingAnswerDryRunSendsNothing(t *testing.T) {
+	id := listedID(t, consoleQuestion(2)...)
 	// No reply is ready for a POST: one would fail the test.
 	page := func() map[string][]invariantReply {
 		return map[string][]invariantReply{getQuestions: {questionsPage(2, consoleQuestion(2)...)}}
 	}
 	reviewServer(t, page())
-	out, err := runInvariants(newFindingAnswerCmd(), "console", "--dry-run", "--text", "No.\nIt is internal.")
+	out, err := runInvariants(newFindingAnswerCmd(), id, "--dry-run", "--text", "No.\nIt is internal.")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,7 +302,7 @@ func TestFindingAnswerDryRunSendsNothing(t *testing.T) {
 	}
 
 	reviewServer(t, page())
-	out, err = runInvariants(newFindingAnswerCmd(), "console", "--dry-run", "--text", "No.", "-o", "json")
+	out, err = runInvariants(newFindingAnswerCmd(), id, "--dry-run", "--text", "No.", "-o", "json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,23 +335,48 @@ func TestFindingAnswerChecksTheTextBeforeAnyRequest(t *testing.T) {
 	}
 
 	// The limit counts characters: 2000 of two bytes each fit.
+	id := listedID(t, consoleQuestion(1)...)
 	reviewServer(t, map[string][]invariantReply{getQuestions: {questionsPage(1, consoleQuestion(1)...)}})
-	if _, err := runInvariants(newFindingAnswerCmd(), "console", "--dry-run", "--text", strings.Repeat("é", 2000)); err != nil {
+	if _, err := runInvariants(newFindingAnswerCmd(), id, "--dry-run", "--text", strings.Repeat("é", 2000)); err != nil {
 		t.Fatalf("2000 characters: %v", err)
 	}
 }
 
+// An answer is for every finding of its question: one nobody checked must stop it.
+func TestFindingAnswerRefusesAQuestionWhoseFindingsChanged(t *testing.T) {
+	requests := consoleQuestion(3)
+	id := listedID(t, requests[:2]...)
+	for name, now := range map[string][]map[string]any{
+		"one joined":   requests,
+		"one left":     requests[:1],
+		"one replaced": requests[1:],
+	} {
+		for _, args := range [][]string{{id, "--text", "No."}, {id, "--text", "No.", "--dry-run"}} {
+			// No reply is ready for a POST: one would fail the test.
+			reviewServer(t, map[string][]invariantReply{getQuestions: {questionsPage(len(now), now...)}})
+			out, err := runInvariants(newFindingAnswerCmd(), args...)
+			e := bookDataCLIError(t, err)
+			if out != "" || e.Code != "QUESTION_CHANGED" || e.ExitCode != clierrors.ExitGeneralError || !strings.Contains(e.Suggestion, "konvu finding questions") {
+				t.Errorf("%s, %v: out = %q, err = %#v", name, args[1:], out, e)
+			}
+		}
+	}
+}
+
 func TestFindingAnswerRefusesAnUnknownQuestion(t *testing.T) {
-	reviewServer(t, map[string][]invariantReply{getQuestions: {questionsPage(1, consoleQuestion(1)...)}})
-	// A request's own id is not the question's.
-	_, err := runInvariants(newFindingAnswerCmd(), "r0", "--text", "No.")
-	e := bookDataCLIError(t, err)
-	if e.Code != "QUESTION_NOT_FOUND" || e.ExitCode != clierrors.ExitNotFound || !strings.Contains(e.Suggestion, "konvu finding questions") {
-		t.Fatalf("err = %#v", e)
+	// A request's own id is not the question's, nor is an id cut short.
+	for _, id := range []string{"r0", "console"} {
+		reviewServer(t, map[string][]invariantReply{getQuestions: {questionsPage(1, consoleQuestion(1)...)}})
+		_, err := runInvariants(newFindingAnswerCmd(), id, "--text", "No.")
+		e := bookDataCLIError(t, err)
+		if e.Code != "QUESTION_NOT_FOUND" || e.ExitCode != clierrors.ExitNotFound || !strings.Contains(e.Suggestion, "konvu finding questions") {
+			t.Fatalf("%s: err = %#v", id, e)
+		}
 	}
 }
 
 func TestFindingAnswerFailures(t *testing.T) {
+	id := listedID(t, consoleQuestion(1)...)
 	detail := func(value any) map[string]any { return map[string]any{"detail": value} }
 	for name, tc := range map[string]struct {
 		reply invariantReply
@@ -334,7 +400,7 @@ func TestFindingAnswerFailures(t *testing.T) {
 				getQuestions: {questionsPage(1, consoleQuestion(1)...)},
 				postAnswer:   {tc.reply},
 			})
-			out, err := runInvariants(newFindingAnswerCmd(), "console", "--text", "No.")
+			out, err := runInvariants(newFindingAnswerCmd(), id, "--text", "No.")
 			e := bookDataCLIError(t, err)
 			if e.Code != tc.code || e.ExitCode != tc.exit || !strings.Contains(e.Message, tc.says) || e.Suggestion == "" {
 				t.Errorf("err = %#v", e)
@@ -352,12 +418,14 @@ func TestAnswerQuestionsSkillKnowsTheFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for phrase, reply := range map[string]invariantReply{
-		"it may have been applied": {status: dropConnection},
-		"saved nothing":            {200, map[string]any{"created_count": 0}},
+	id := listedID(t, consoleQuestion(1)...)
+	for phrase, replies := range map[string]map[string][]invariantReply{
+		"changed since it was listed": {getQuestions: {questionsPage(2, consoleQuestion(2)...)}},
+		"it may have been applied":    {getQuestions: {questionsPage(1, consoleQuestion(1)...)}, postAnswer: {{status: dropConnection}}},
+		"saved nothing":               {getQuestions: {questionsPage(1, consoleQuestion(1)...)}, postAnswer: {{200, map[string]any{"created_count": 0}}}},
 	} {
-		reviewServer(t, map[string][]invariantReply{getQuestions: {questionsPage(1, consoleQuestion(1)...)}, postAnswer: {reply}})
-		_, err := runInvariants(newFindingAnswerCmd(), "console", "--text", "No.")
+		reviewServer(t, replies)
+		_, err := runInvariants(newFindingAnswerCmd(), id, "--text", "No.")
 		if e := bookDataCLIError(t, err); !strings.Contains(e.Message, phrase) || !strings.Contains(string(skill), `"`+phrase+`"`) {
 			t.Errorf("%q is missing from the message %q or from the skill", phrase, e.Message)
 		}
@@ -365,11 +433,12 @@ func TestAnswerQuestionsSkillKnowsTheFailures(t *testing.T) {
 }
 
 func TestFindingAnswerSaysWhenPartWasAlreadySettled(t *testing.T) {
+	id := listedID(t, consoleQuestion(2)...)
 	reviewServer(t, map[string][]invariantReply{
 		getQuestions: {questionsPage(2, consoleQuestion(2)...)},
 		postAnswer:   {{200, map[string]any{"created_count": 1, "skipped_count": 1, "skipped_ids": []string{"r1"}}}},
 	})
-	out, err := runInvariants(newFindingAnswerCmd(), "console", "--text", "No.")
+	out, err := runInvariants(newFindingAnswerCmd(), id, "--text", "No.")
 	if err != nil || !strings.Contains(out, "Part of this question was already settled") {
 		t.Fatalf("out = %q, err = %v", out, err)
 	}

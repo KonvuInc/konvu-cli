@@ -301,9 +301,9 @@ konvu finding answer <question-id> --text "No: the admin console only listens on
 konvu finding answer <question-id> --text "No: the admin console only listens on the office network (deploy/ingress.yaml, line 12)"
 ```
 
-The question that holds up the most findings comes first. Both commands print text even when piped, with up to 10 findings per question; `-o json` has them all. An answer of up to 2,000 characters applies to every finding its question holds up, and Konvu then assesses them again: say what is true and where you saw it, and leave secrets and personal data out. To change or take back an answer, open one of its findings in the dashboard.
+The question that holds up the most findings comes first. Both commands print text even when piped, with up to 10 findings per question; `-o json` has them all. An answer of up to 2,000 characters applies to every finding its question holds up, and Konvu then assesses them again: say what is true and where you saw it, and leave secrets and personal data out. When a finding joins or leaves a question, the question gets a new id and an answer to the old one is refused, so that you check its findings first. To change or take back an answer, open one of its findings in the dashboard.
 
-Exit codes: `1` when the request failed or nothing was saved, `2` for an empty or too long answer, `3` when no pending question has that id, `4` when you are not signed in or your key is read-only. After "it may have been applied", list the questions again before you resend: one no longer listed was answered. To go through them with your coding agent, use the `/konvu-answer-questions` skill.
+Exit codes: `1` when the request failed, the question's findings changed or nothing was saved, `2` for an empty or too long answer, `3` when no pending question has that id, `4` when you are not signed in or your key is read-only. After "it may have been applied", list the questions again before you resend: one no longer listed was answered. To go through them with your coding agent, use the `/konvu-answer-questions` skill.
 
 ### Dismiss or reopen a finding
 

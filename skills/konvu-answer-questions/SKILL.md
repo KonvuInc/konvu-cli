@@ -41,6 +41,7 @@ The text output names up to 10 findings per question. When it says there are mor
 ## When a command fails
 
 - "it may have been applied": run `konvu finding questions` before you send the answer again. A question no longer listed was answered.
+- "changed since it was listed": a finding joined or left the question, and nothing was sent. List the questions again, check that the answer holds for every finding listed now, then send it with the new id. Never swap the id without that check.
 - "saved nothing", or no pending question has this id: it was settled meanwhile. List the questions again and go on with the ones left.
 - Not signed in, or a read-only key: tell the user, and never look for another credential.
 
